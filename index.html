@@ -1743,6 +1743,12 @@
   let holeRevealed = false;
   let raiseOpen = false;
   let raiseTo = 0;
+  // 카드 DOM 캐시 — 같은 상태로 다시 렌더될 때 카드 노드를 다시 만들지 않는다(베팅 중 카드 흔들림 방지)
+  let plHoleKey = '';
+  let boardKey = '';
+  let potChipsKey = '';
+  let plBetKey = '';
+  let plDealtShown = false;
 
   function validTable(t, n) {
     return !!(t && Array.isArray(t.stacks) && t.stacks.length === n && Array.isArray(t.names) && t.names.length === n && t.names[0] === '나');
@@ -2045,6 +2051,7 @@
         handName: root.querySelector('.seat-handname'),
         lastHoleKey: '',
         lastBetKey: '',
+        dealtShown: false,
       };
     }
     layoutSeats();
@@ -2068,7 +2075,7 @@
       const hs = (winInfo && winInfo.holes && winInfo.holes[i]) || null;
       const mainW = !!(winInfo && winInfo.mainSet && winInfo.mainSet.has(i));
       const mk = (c, k) => {
-        let cls = holeRevealed ? 'dealt' : '';
+        let cls = '';
         if (winInfo) {
           if (hs && hs.has(k)) cls += ' win';
           else if (mainW) cls += ' dim';
@@ -2087,7 +2094,7 @@
     const hs = (winInfo && winInfo.holes && winInfo.holes[0]) || null;
     const mainW = !!(winInfo && winInfo.mainSet && winInfo.mainSet.has(0));
     const mk = (c, k) => {
-      let cls = holeRevealed ? 'dealt' : 'invisible';
+      let cls = holeRevealed ? '' : 'invisible';
       if (winInfo) {
         if (hs && hs.has(k)) cls += ' win';
         else if (mainW) cls += ' dim';
@@ -2096,28 +2103,58 @@
     };
     return mk(H.hole[0][0], 0) + mk(H.hole[0][1], 1);
   }
+  // 새로 나타난 카드에만 한 번 붙였다가 애니메이션이 끝나면 떼는 일회성 클래스(dealt/flip-in)
+  function playCardAnim(el, cls, animName) {
+    if (!el || !el.classList) return;
+    el.classList.add(cls);
+    const onEnd = (e) => {
+      if (e && e.animationName && e.animationName !== animName) return;
+      el.classList.remove(cls);
+      el.removeEventListener('animationend', onEnd);
+      el.removeEventListener('animationcancel', onEnd);
+    };
+    el.addEventListener('animationend', onEnd);
+    el.addEventListener('animationcancel', onEnd);
+  }
   function renderBoard(flipFrom) {
     const ff = flipFrom == null ? -1 : flipFrom;
     const comm = H ? H.community : [];
     let html = '';
+    const keyParts = [];
     for (let j = 0; j < 5; j++) {
       if (H && j < visibleCommunity && comm[j]) {
         let cls = '';
-        if (j >= ff) cls += ' flip-in';
         if (winInfo) {
           if (winInfo.community.has(j)) cls += ' win';
           else cls += ' dim';
         }
         html += '<div class="board-slot">' + holeCardHTML(comm[j], cls) + '</div>';
+        keyParts.push(comm[j].id + cls);
       } else {
         html += '<div class="board-slot empty"></div>';
+        keyParts.push('E');
       }
     }
-    $('community').innerHTML = html;
+    const key = keyParts.join('|');
+    if (key !== boardKey) {
+      $('community').innerHTML = html;
+      boardKey = key;
+      if (ff >= 0) {
+        // 새로 공개된 보드 카드에만 플립 애니메이션
+        const slots = $('community').querySelectorAll('.board-slot');
+        for (let j = Math.max(0, ff); j < visibleCommunity && j < slots.length; j++) {
+          playCardAnim(slots[j].querySelector('.card.face'), 'flip-in', 'cardFlip');
+        }
+      }
+    }
     $('deckCount').textContent = H ? String(H.deck.length) : '52';
     const pot = H ? sum(H.totalBet) : 0;
     $('potVal').textContent = fmt(pot);
-    $('potChips').innerHTML = pot > 0 ? chipPileHTML(pot, 5) : '';
+    const potKey = pot > 0 ? String(pot) : '';
+    if (potKey !== potChipsKey) {
+      potChipsKey = potKey;
+      $('potChips').innerHTML = pot > 0 ? chipPileHTML(pot, 5) : '';
+    }
     let street = 'PREFLOP';
     if (H) {
       if (H.phase === 'settled_fold') street = 'WIN';
@@ -2160,6 +2197,10 @@
       el.stack.textContent = fmt(stackOf(i));
       const hk = seatHoleHTML(i);
       if (el.lastHoleKey !== hk) { el.hole.innerHTML = hk; el.lastHoleKey = hk; }
+      if (showdownReveal.has(i) && !el.dealtShown && el.hole.querySelector('.card.face')) {
+        el.dealtShown = true;
+        el.hole.querySelectorAll('.card.face').forEach((c) => playCardAnim(c, 'dealt', 'cardDealt'));
+      }
       const bet = H ? H.bets[i] : 0;
       const bk = bet > 0 ? (bet + '|' + i) : '';
       if (el.lastBetKey !== bk) {
@@ -2200,19 +2241,32 @@
     $('plBb').style.display = H && H.bbIdx === 0 ? '' : 'none';
     $('plAllInBadge').style.display = H && H.allIn[0] ? '' : 'none';
     $('plStack').textContent = fmt(stackOf(0));
-    $('plHole').innerHTML = playerHoleHTML();
+    const plHoleEl = $('plHole');
+    const ph = playerHoleHTML();
+    if (ph !== plHoleKey) {
+      plHoleEl.innerHTML = ph;
+      plHoleKey = ph;
+    }
+    if (holeRevealed && !plDealtShown && plHoleEl.querySelector('.card.face')) {
+      plDealtShown = true;
+      plHoleEl.querySelectorAll('.card.face').forEach((c) => playCardAnim(c, 'dealt', 'cardDealt'));
+    }
     const hi = playerHandInfo();
     const hl = $('handLabel');
     hl.textContent = hi.text;
     hl.classList.toggle('strong', !!hi.strong);
     const pbet = H ? H.bets[0] : 0;
     const pb = $('plBet');
-    if (pbet > 0) {
-      pb.innerHTML = chipPileHTML(pbet, 3) + '<span>' + fmt(pbet) + '</span>';
-      pb.classList.add('show');
-    } else {
-      pb.innerHTML = '';
-      pb.classList.remove('show');
+    const pbKey = pbet > 0 ? String(pbet) : '';
+    if (pbKey !== plBetKey) {
+      plBetKey = pbKey;
+      if (pbet > 0) {
+        pb.innerHTML = chipPileHTML(pbet, 3) + '<span>' + fmt(pbet) + '</span>';
+        pb.classList.add('show');
+      } else {
+        pb.innerHTML = '';
+        pb.classList.remove('show');
+      }
     }
     $('plStatus').classList.toggle('show', folded0);
     renderBoard(-1);
@@ -2381,6 +2435,8 @@
     winInfo = null;
     visibleCommunity = 0;
     holeRevealed = false;
+    plDealtShown = false;
+    Object.keys(seatEls).forEach((k) => { seatEls[k].dealtShown = false; });
     const n = app.mode;
     for (let i = 0; i < n; i++) {
       if (!(Number(app.table.stacks[i]) > 0)) app.table.stacks[i] = START_CHIPS;
@@ -2778,6 +2834,8 @@
     winInfo = null;
     visibleCommunity = 0;
     holeRevealed = false;
+    plDealtShown = false;
+    Object.keys(seatEls).forEach((k) => { seatEls[k].dealtShown = false; });
     busy = false;
     saveTable();
   }
