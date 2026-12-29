@@ -247,7 +247,9 @@
   }
   .seat-bet.show { display: inline-flex; animation: betPop calc(0.22s * var(--fx-speed)) ease-out; }
   @keyframes betPop { 0% { transform: scale(0.6); opacity: 0.2; } 100% { transform: scale(1); opacity: 1; } }
-  .ai-seat.folded { opacity: 0.4; filter: grayscale(0.75); }
+  .ai-seat.folded { opacity: 0.55; filter: none; }
+  .ai-seat.folded .seat-pill { border-color: rgba(240, 207, 123, 0.18); }
+  .ai-seat.folded .seat-bet { display: none; }
   .ai-seat.folded .mini-hole { visibility: hidden; }
   .seat-status {
     margin-top: 2px; font-size: 8.5px; font-weight: 900; letter-spacing: 0.6px;
@@ -306,7 +308,7 @@
   .board-slot .card { width: 100%; height: 100%; border-radius: 6px; }
 
   .pot-display {
-    display: flex; align-items: center; gap: 5px;
+    display: flex; align-items: center; gap: 6px;
     padding: 2px 11px 2px 7px;
     border-radius: 999px;
     background: rgba(0, 0, 0, 0.45);
@@ -314,7 +316,7 @@
     box-shadow: inset 0 1px 8px rgba(0, 0, 0, 0.55), 0 2px 6px rgba(0, 0, 0, 0.35);
     min-height: 26px;
   }
-  .pot-lbl { font-size: 10px; font-weight: 900; letter-spacing: 1.8px; color: #ff9384; }
+  .pot-lbl { font-size: 10px; font-weight: 900; letter-spacing: 1.8px; color: #ff9384; margin-left: 3px; }
   .pot-val { font-size: 16px; font-weight: 900; color: #ffe9a8; font-variant-numeric: tabular-nums; letter-spacing: 0.2px; }
   .pot-val.bump { animation: potBump calc(0.28s * var(--fx-speed)) ease-out; }
   @keyframes potBump { 0% { transform: scale(1); } 45% { transform: scale(1.22); color: #fff; } 100% { transform: scale(1); } }
@@ -510,7 +512,7 @@
 
   /* ===== Banner ===== */
   .banner {
-    position: absolute; left: 50%; top: 44%;
+    position: absolute; left: 50%; top: 37%;
     transform: translate(-50%, -50%) scale(0.7);
     z-index: 75; pointer-events: none;
     text-align: center; opacity: 0;
@@ -659,6 +661,7 @@
     box-shadow: 0 0 12px rgba(72, 200, 140, 0.25);
   }
   .offline-badge[data-state="failed"] { color: #ffb1a6; border-color: rgba(207, 32, 39, 0.55); }
+  #diffModal .offline-badge { margin: 9px 0 2px; font-size: 11px; padding: 5px 9px; }
 
   /* ===== Offline ready toast ===== */
   .offline-toast {
@@ -895,6 +898,7 @@
       <h2>🎯 AI 난이도 선택</h2>
       <p>난이도는 <b>언제든 자유롭게</b> 바꿀 수 있어요. 다음 판부터 바로 적용돼요!</p>
       <div class="diff-list" id="diffList"></div>
+      <div class="offline-badge" id="offlineBadge2" data-state="checking">⏳ 오프라인 준비 확인 중…</div>
       <div class="btn-row">
         <button type="button" class="btn btn-sub" id="btnCloseDiff">닫기</button>
       </div>
@@ -2896,11 +2900,12 @@
     // 오프라인 배지 폴백 (PWA 스크립트가 없는 미니앱 빌드용)
     setTimeout(() => {
       if (window.__holdemOfflineStatus) return;
-      const badge = $('offlineBadge');
-      if (badge && badge.dataset.state === 'checking') {
-        badge.dataset.state = 'info';
-        badge.textContent = 'ℹ️ 오프라인 PWA는 브라우저(https) 주소에서 사용할 수 있어요';
-      }
+      document.querySelectorAll('.offline-badge').forEach((badge) => {
+        if (badge.dataset.state === 'checking') {
+          badge.dataset.state = 'info';
+          badge.textContent = 'ℹ️ 오프라인 PWA는 브라우저(https) 주소에서 사용할 수 있어요';
+        }
+      });
     }, 400);
 
     startNextHand();
@@ -2944,16 +2949,14 @@
 (() => {
   const EXPECTED = 59;
   const CACHE = 'holdem-offline-v1';
-  const badge = document.getElementById('offlineBadge');
+  const badges = () => Array.from(document.querySelectorAll('.offline-badge'));
   const toast = document.getElementById('offlineToast');
   let toasted = false;
   try { toasted = sessionStorage.getItem('holdem_offline_toast') === '1'; } catch {}
 
   function setBadge(state, text) {
     window.__holdemOfflineStatus = { state, text };
-    if (!badge) return;
-    badge.dataset.state = state;
-    badge.textContent = text;
+    badges().forEach((b) => { b.dataset.state = state; b.textContent = text; });
   }
   if (!('serviceWorker' in navigator)) {
     setBadge('unsupported', 'ℹ️ 이 브라우저는 오프라인 앱 설치를 지원하지 않아요');

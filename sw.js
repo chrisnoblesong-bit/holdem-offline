@@ -2,6 +2,7 @@
  * install: 앱 셸 + 아이콘 + 트럼프 카드 52장 + 카드 뒷면을 전부 precache
  * fetch: cache-first, 오프라인 폴백 포함
  * activate: 구버전 캐시 정리
+ * rev 2026-12-30 (v1.1): UI 폴리시(배너 위치·POT 간격·폴드 가독성·난이도 모달 오프라인 배지) 반영
  */
 const CACHE_NAME = 'holdem-offline-v1';
 const PRECACHE = [
