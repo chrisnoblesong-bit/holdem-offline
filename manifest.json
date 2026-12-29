@@ -1,0 +1,38 @@
+{
+  "id": "/",
+  "name": "오프라인 홀덤",
+  "short_name": "홀덤",
+  "description": "인터넷 없이도 즐기는 텍사스 홀덤 — 서부 카지노 감성 · 트럼프 카드 52장 포함",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0e3a28",
+  "theme_color": "#0e3a28",
+  "categories": [
+    "games",
+    "entertainment"
+  ],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
